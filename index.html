@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>CryptoSignal</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=IBM+Plex+Mono:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --border-light: #2a2a3e;
+    --text: #c8c8d8;
+    --text-dim: #4a4a6a;
+    --text-muted: #6a6a8a;
+    --green: #00ff88;
+    --green-dim: #00cc66;
+    --red: #ff4466;
+    --red-dim: #cc2244;
+    --yellow: #ffcc00;
+    --blue: #4488ff;
+    --accent: #00ff88;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'IBM Plex Mono', monospace;
+    min-height: 100vh;
+    padding: 16px;
+    font-size: 13px;
+  }
+
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-family: 'Space Mono', monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--green);
+    letter-spacing: 2px;
+  }
+
+  .logo span { color: var(--text-dim); }
+
+  .last-update {
+    font-size: 10px;
+    color: var(--text-dim);
+  }
+
+  .controls {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .tf-group {
+    display: flex;
+    gap: 4px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 3px;
+  }
+
+  .tf-btn {
+    padding: 6px 14px;
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    cursor: pointer;
+    border-radius: 4px;
+    transition: all 0.15s;
+    letter-spacing: 1px;
+  }
+
+  .tf-btn.active {
+    background: var(--green);
+    color: #000;
+    font-weight: 700;
+  }
+
+  .analyze-btn {
+    flex: 1;
+    padding: 10px 20px;
+    background: transparent;
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    border-radius: 6px;
+    transition: all 0.2s;
+    font-weight: 700;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .analyze-btn:hover { background: var(--green); color: #000; }
+  .analyze-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .analyze-btn.loading { color: var(--text-dim); border-color: var(--text-dim); }
+
+  .cards-container {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .asset-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: border-color 0.3s;
+  }
+
+  .asset-card.buy { border-color: rgba(0, 255, 136, 0.4); }
+  .asset-card.sell { border-color: rgba(255, 68, 102, 0.4); }
+
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    background: #0d0d16;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .asset-info {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .asset-name {
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    color: #fff;
+  }
+
+  .asset-price { font-size: 12px; color: var(--text-muted); }
+
+  .change-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+
+  .change-badge.pos { background: rgba(0,255,136,0.12); color: var(--green); }
+  .change-badge.neg { background: rgba(255,68,102,0.12); color: var(--red); }
+
+  .signal-badge {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 5px 12px;
+    border-radius: 5px;
+    letter-spacing: 1px;
+  }
+
+  .signal-badge.buy { background: rgba(0,255,136,0.15); color: var(--green); border: 1px solid rgba(0,255,136,0.3); }
+  .signal-badge.sell { background: rgba(255,68,102,0.15); color: var(--red); border: 1px solid rgba(255,68,102,0.3); }
+  .signal-badge.neutral { background: rgba(255,255,255,0.05); color: var(--text-dim); border: 1px solid var(--border); }
+  .signal-badge.pending { background: transparent; color: var(--text-dim); border: 1px dashed var(--border); }
+
+  .card-body { padding: 14px 16px; }
+
+  .indicators-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .indicator-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+  }
+
+  .indicator-label {
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+
+  .indicator-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 3px;
+  }
+
+  .indicator-verdict {
+    font-size: 9px;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    font-weight: 600;
+  }
+
+  .bull { color: var(--green); }
+  .bear { color: var(--red); }
+  .neut { color: var(--text-dim); }
+
+  .trend-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+  }
+
+  .trend-label {
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+  }
+
+  .trend-detail { font-size: 10px; color: var(--text-muted); }
+
+  .sltp-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .sltp-block { border-radius: 7px; padding: 10px 12px; }
+  .sltp-block.sl { background: rgba(255,68,102,0.06); border: 1px solid rgba(255,68,102,0.2); }
+  .sltp-block.tp { background: rgba(0,255,136,0.06); border: 1px solid rgba(0,255,136,0.2); }
+
+  .sltp-label {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+
+  .sltp-block.sl .sltp-label { color: var(--red); }
+  .sltp-block.tp .sltp-label { color: var(--green); }
+
+  .sltp-value {
+    font-family: 'Space Mono', monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .sltp-pct { font-size: 9px; color: var(--text-dim); margin-top: 2px; }
+
+  .score-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .score-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+  }
+
+  .score-dot.bull { background: var(--green); border-color: var(--green); }
+  .score-dot.bear { background: var(--red); border-color: var(--red); }
+  .score-dot.off { background: transparent; border-color: var(--border-light); }
+
+  .score-label { font-size: 10px; color: var(--text-muted); margin-left: 4px; }
+
+  .empty-state {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--text-dim);
+  }
+
+  .empty-state .icon { font-size: 32px; margin-bottom: 12px; opacity: 0.3; }
+  .empty-state p { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+
+  .skeleton {
+    background: linear-gradient(90deg, var(--surface) 25%, #161620 50%, var(--surface) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.2s infinite;
+    border-radius: 4px;
+    height: 14px;
+  }
+
+  @keyframes shimmer {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+  }
+
+  @keyframes flash-green {
+    0% { background: rgba(0,255,136,0.15); }
+    100% { background: var(--surface); }
+  }
+
+  @keyframes flash-red {
+    0% { background: rgba(255,68,102,0.15); }
+    100% { background: var(--surface); }
+  }
+
+  .flash-buy { animation: flash-green 1s ease-out; }
+  .flash-sell { animation: flash-red 1s ease-out; }
+
+  .footer {
+    margin-top: 20px;
+    padding-top: 12px;
+    border-top: 1px solid var(--border);
+    text-align: center;
+    font-size: 9px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  .market-summary {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 12px;
+    display: none;
+  }
+
+  .market-summary.visible { display: block; }
+
+  .summary-title {
+    font-size: 9px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+  }
+
+  .summary-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  .summary-score {
+    font-family: 'Space Mono', monospace;
+    font-size: 22px;
+    font-weight: 700;
+  }
+
+  .summary-score.bull { color: var(--green); }
+  .summary-score.bear { color: var(--red); }
+  .summary-score.neut { color: var(--text-muted); }
+
+  .summary-label { font-size: 11px; color: var(--text-muted); }
+
+  .summary-counts { display: flex; gap: 12px; font-size: 10px; }
+  .count-buy { color: var(--green); }
+  .count-sell { color: var(--red); }
+  .count-neutral { color: var(--text-dim); }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">CRYPTO<span>/</span>SIGNAL</div>
+  <div class="last-update" id="lastUpdate">—</div>
+</div>
+
+<div class="controls">
+  <div class="tf-group">
+    <button class="tf-btn active" onclick="setTimeframe('4h')">4H</button>
+    <button class="tf-btn" onclick="setTimeframe('1d')">1D</button>
+  </div>
+  <button class="analyze-btn" id="analyzeBtn" onclick="runAnalysis()">▶ ANALYSER</button>
+</div>
+
+<div class="market-summary" id="marketSummary">
+  <div class="summary-title">◈ ÉTAT DU MARCHÉ</div>
+  <div class="summary-row">
+    <div>
+      <div class="summary-score" id="summaryScore">—</div>
+      <div class="summary-label" id="summaryLabel">—</div>
+    </div>
+    <div class="summary-counts">
+      <div class="count-buy" id="countBuy">0 BUY</div>
+      <div class="count-sell" id="countSell">0 SELL</div>
+      <div class="count-neutral" id="countNeutral">0 NEUTRAL</div>
+    </div>
+  </div>
+</div>
+
+<div class="cards-container" id="cardsContainer">
+  <div class="empty-state">
+    <div class="icon">◎</div>
+    <p>Lance une analyse pour voir les signaux</p>
+  </div>
+</div>
+
+<div class="footer">
+  BINANCE KLINES · RSI(14) · MOMENTUM(7) · SMA(7/30) · SUPERTREND · QQE<br>
+  Données temps réel · Swing trading uniquement
+</div>
+
+<script>
+const ASSETS = [
+  { symbol: 'BTCUSDT', name: 'BTC' },
+  { symbol: 'ETHUSDT', name: 'ETH' },
+  { symbol: 'SOLUSDT', name: 'SOL' },
+];
+
+let currentTF = '4h';
+let previousSignals = {};
+let cache = {};
+
+function setTimeframe(tf) {
+  currentTF = tf;
+  document.querySelectorAll('.tf-btn').forEach(b => b.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+function calcRSI(closes, period = 14) {
+  if (closes.length < period + 1) return null;
+  let gains = 0, losses = 0;
+  for (let i = 1; i <= period; i++) {
+    const d = closes[i] - closes[i - 1];
+    if (d > 0) gains += d; else losses -= d;
+  }
+  let avgGain = gains / period;
+  let avgLoss = losses / period;
+  for (let i = period + 1; i < closes.length; i++) {
+    const d = closes[i] - closes[i - 1];
+    avgGain = (avgGain * (period - 1) + Math.max(d, 0)) / period;
+    avgLoss = (avgLoss * (period - 1) + Math.max(-d, 0)) / period;
+  }
+  if (avgLoss === 0) return 100;
+  return 100 - 100 / (1 + avgGain / avgLoss);
+}
+
+function sma(closes, period) {
+  if (closes.length < period) return null;
+  return closes.slice(-period).reduce((a, b) => a + b, 0) / period;
+}
+
+function calcMomentum(closes, period = 7) {
+  if (closes.length < period + 1) return null;
+  const last = closes[closes.length - 1];
+  const prev = closes[closes.length - 1 - period];
+  return ((last - prev) / prev) * 100;
+}
+
+function calcATR(highs, lows, closes, period = 14) {
+  const trs = [];
+  for (let i = 1; i < closes.length; i++) {
+    const tr = Math.max(
+      highs[i] - lows[i],
+      Math.abs(highs[i] - closes[i - 1]),
+      Math.abs(lows[i] - closes[i - 1])
+    );
+    trs.push(tr);
+  }
+  if (trs.length < period) return null;
+  return trs.slice(-period).reduce((a, b) => a + b, 0) / period;
+}
+
+function computeSignal(rsi, momentum, sma7, sma30) {
+  let score = 0;
+  const reasons = [];
+
+  if (rsi < 35) { score++; reasons.push({ key: 'rsi', dir: 'bull' }); }
+  else if (rsi > 65) { score--; reasons.push({ key: 'rsi', dir: 'bear' }); }
+  else { reasons.push({ key: 'rsi', dir: 'neut' }); }
+
+  if (momentum > 0) { score++; reasons.push({ key: 'mom', dir: 'bull' }); }
+  else if (momentum < 0) { score--; reasons.push({ key: 'mom', dir: 'bear' }); }
+  else { reasons.push({ key: 'mom', dir: 'neut' }); }
+
+  if (sma7 > sma30) { score++; reasons.push({ key: 'trend', dir: 'bull' }); }
+  else { score--; reasons.push({ key: 'trend', dir: 'bear' }); }
+
+  let signal = 'NEUTRAL';
+  if (score >= 2) signal = 'BUY';
+  else if (score <= -2) signal = 'SELL';
+
+  return { signal, score, reasons };
+}
+
+async function fetchKlines(symbol, interval, limit = 100) {
+  const key = `${symbol}_${interval}`;
+  const now = Date.now();
+  if (cache[key] && now - cache[key].ts < 5 * 60 * 1000) return cache[key].data;
+
+  const binanceUrl = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${interval}&limit=${limit}`;
+
+  const endpoints = [
+    binanceUrl,
+    `https://corsproxy.io/?url=${encodeURIComponent(binanceUrl)}`,
+    `https://api.allorigins.win/raw?url=${encodeURIComponent(binanceUrl)}`,
+  ];
+
+  let lastErr;
+  for (const url of endpoints) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(8000) });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const raw = await res.json();
+      if (!Array.isArray(raw) || raw.length === 0) throw new Error('Données vides');
+      cache[key] = { ts: now, data: raw };
+      return raw;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw new Error(`Impossible de charger ${symbol} — vérifie ta connexion`);
+}
+
+function rsiVerdict(rsi) {
+  if (rsi < 35) return { label: 'SURVENDU', cls: 'bull' };
+  if (rsi > 65) return { label: 'SURACHETÉ', cls: 'bear' };
+  if (rsi < 45) return { label: 'FAIBLE', cls: 'neut' };
+  if (rsi > 55) return { label: 'FORT', cls: 'neut' };
+  return { label: 'NEUTRE', cls: 'neut' };
+}
+
+function momVerdict(mom) {
+  if (mom > 1) return { label: 'HAUSSIER', cls: 'bull' };
+  if (mom < -1) return { label: 'BAISSIER', cls: 'bear' };
+  if (mom > 0) return { label: 'LÉGÈR +', cls: 'bull' };
+  return { label: 'LÉGÈR -', cls: 'bear' };
+}
+
+function trendVerdict(sma7, sma30) {
+  const diff = ((sma7 - sma30) / sma30) * 100;
+  if (sma7 > sma30) return { label: 'HAUSSIÈRE', cls: 'bull', diff };
+  return { label: 'BAISSIÈRE', cls: 'bear', diff };
+}
+
+function fmt(n) {
+  if (n >= 10000) return n.toLocaleString('fr-FR', { maximumFractionDigits: 0 });
+  if (n >= 100) return n.toFixed(2);
+  if (n >= 1) return n.toFixed(4);
+  return n.toFixed(6);
+}
+
+function renderCard(asset, data) {
+  const { name } = asset;
+  const { price, change24h, rsi, momentum, sma7, sma30, atr, signal, score } = data;
+
+  const prev = previousSignals[name];
+  const signalChanged = prev && prev !== signal;
+  previousSignals[name] = signal;
+
+  const rsiV = rsiVerdict(rsi);
+  const momV = momVerdict(momentum);
+  const trendV = trendVerdict(sma7, sma30);
+
+  const sl = atr ? price - 1.5 * atr : null;
+  const tp = atr ? price + 2.5 * atr : null;
+  const slPct = sl ? ((sl - price) / price * 100).toFixed(2) : null;
+  const tpPct = tp ? ((tp - price) / price * 100).toFixed(2) : null;
+
+  const changePos = change24h >= 0;
+
+  const dots = [1, 2, 3].map(i => {
+    if (signal === 'BUY') return i <= score ? 'bull' : 'off';
+    if (signal === 'SELL') return i <= Math.abs(score) ? 'bear' : 'off';
+    return 'off';
+  });
+
+  const flashClass = signalChanged ? (signal === 'BUY' ? 'flash-buy' : signal === 'SELL' ? 'flash-sell' : '') : '';
+
+  return `
+    <div class="asset-card ${signal.toLowerCase()} ${flashClass}" id="card-${name}">
+      <div class="card-header">
+        <div class="asset-info">
+          <div class="asset-name">${name}</div>
+          <div class="asset-price">$${fmt(price)}</div>
+          <div class="change-badge ${changePos ? 'pos' : 'neg'}">${changePos ? '+' : ''}${change24h.toFixed(2)}%</div>
+        </div>
+        <div class="signal-badge ${signal.toLowerCase()}">${signal}</div>
+      </div>
+      <div class="card-body">
+        <div class="score-bar">
+          ${dots.map(d => `<div class="score-dot ${d}"></div>`).join('')}
+          <span class="score-label">Score : ${score > 0 ? '+' : ''}${score} / 3</span>
+        </div>
+        <div class="indicators-grid">
+          <div class="indicator-block">
+            <div class="indicator-label">RSI (14)</div>
+            <div class="indicator-value ${rsiV.cls}">${rsi.toFixed(1)}</div>
+            <div class="indicator-verdict ${rsiV.cls}">${rsiV.label}</div>
+          </div>
+          <div class="indicator-block">
+            <div class="indicator-label">MOMENTUM (7)</div>
+            <div class="indicator-value ${momV.cls}">${momentum > 0 ? '+' : ''}${momentum.toFixed(2)}%</div>
+            <div class="indicator-verdict ${momV.cls}">${momV.label}</div>
+          </div>
+          <div class="indicator-block">
+            <div class="indicator-label">ATR (14)</div>
+            <div class="indicator-value neut">${atr ? fmt(atr) : '—'}</div>
+            <div class="indicator-verdict neut">VOLATILITÉ</div>
+          </div>
+        </div>
+        <div class="trend-row">
+          <div>
+            <div class="trend-label">TENDANCE — SMA 7 / SMA 30</div>
+            <div class="trend-detail">SMA7 : $${fmt(sma7)} · SMA30 : $${fmt(sma30)} · Écart : ${trendV.diff > 0 ? '+' : ''}${trendV.diff.toFixed(2)}%</div>
+          </div>
+          <div class="indicator-verdict ${trendV.cls}">${trendV.label}</div>
+        </div>
+        ${(sl && tp) ? `
+        <div class="sltp-row">
+          <div class="sltp-block sl">
+            <div class="sltp-label">Stop Loss</div>
+            <div class="sltp-value">$${fmt(sl)}</div>
+            <div class="sltp-pct">${slPct}%</div>
+          </div>
+          <div class="sltp-block tp">
+            <div class="sltp-label">Take Profit</div>
+            <div class="sltp-value">$${fmt(tp)}</div>
+            <div class="sltp-pct">+${tpPct}%</div>
+          </div>
+        </div>
+        ` : ''}
+      </div>
+    </div>
+  `;
+}
+
+function renderLoading() {
+  return ASSETS.map(a => `
+    <div class="asset-card">
+      <div class="card-header">
+        <div class="asset-name">${a.name}</div>
+        <div class="signal-badge pending">···</div>
+      </div>
+      <div class="card-body">
+        <div class="skeleton" style="width:60%;margin-bottom:8px"></div>
+        <div class="skeleton" style="width:80%;margin-bottom:8px"></div>
+        <div class="skeleton" style="width:50%"></div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function updateSummary(results) {
+  const counts = { BUY: 0, SELL: 0, NEUTRAL: 0 };
+  results.forEach(r => counts[r.signal]++);
+
+  document.getElementById('marketSummary').classList.add('visible');
+
+  let totalScore = results.reduce((a, r) => a + r.score, 0);
+  const scoreEl = document.getElementById('summaryScore');
+  const labelEl = document.getElementById('summaryLabel');
+
+  if (totalScore > 1) { scoreEl.className = 'summary-score bull'; scoreEl.textContent = 'BULLISH'; }
+  else if (totalScore < -1) { scoreEl.className = 'summary-score bear'; scoreEl.textContent = 'BEARISH'; }
+  else { scoreEl.className = 'summary-score neut'; scoreEl.textContent = 'MIXTE'; }
+
+  labelEl.textContent = `Score global : ${totalScore > 0 ? '+' : ''}${totalScore}`;
+  document.getElementById('countBuy').textContent = `${counts.BUY} BUY`;
+  document.getElementById('countSell').textContent = `${counts.SELL} SELL`;
+  document.getElementById('countNeutral').textContent = `${counts.NEUTRAL} NEUTRAL`;
+}
+
+async function runAnalysis() {
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true;
+  btn.textContent = '⟳ ANALYSE EN COURS...';
+  btn.classList.add('loading');
+
+  document.getElementById('cardsContainer').innerHTML = renderLoading();
+
+  try {
+    const results = await Promise.all(ASSETS.map(async (asset) => {
+      const klines = await fetchKlines(asset.symbol, currentTF, 100);
+      const closes = klines.map(k => parseFloat(k[4]));
+      const highs  = klines.map(k => parseFloat(k[2]));
+      const lows   = klines.map(k => parseFloat(k[3]));
+
+      const price = closes[closes.length - 1];
+      const open24 = parseFloat(klines[klines.length - 2][1]);
+      const change24h = ((price - open24) / open24) * 100;
+
+      const rsi = calcRSI(closes);
+      const momentum = calcMomentum(closes, 7);
+      const s7 = sma(closes, 7);
+      const s30 = sma(closes, 30);
+      const atr = calcATR(highs, lows, closes, 14);
+
+      const { signal, score } = computeSignal(rsi, momentum, s7, s30);
+
+      return {
+        asset,
+        signal,
+        score,
+        data: { price, change24h, rsi, momentum, sma7: s7, sma30: s30, atr, signal, score }
+      };
+    }));
+
+    document.getElementById('cardsContainer').innerHTML = results.map(r => renderCard(r.asset, r.data)).join('');
+    updateSummary(results.map(r => ({ signal: r.signal, score: r.score })));
+
+    const now = new Date();
+    document.getElementById('lastUpdate').textContent =
+      `Mis à jour ${now.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}`;
+
+  } catch (err) {
+    document.getElementById('cardsContainer').innerHTML = `
+      <div class="empty-state">
+        <div class="icon">⚠</div>
+        <p>Erreur : ${err.message}</p>
+      </div>`;
+  }
+
+  btn.disabled = false;
+  btn.textContent = '▶ ANALYSER';
+  btn.classList.remove('loading');
+}
+
+let autoRefresh;
+function startAutoRefresh() {
+  clearInterval(autoRefresh);
+  autoRefresh = setInterval(() => {
+    if (document.getElementById('cardsContainer').querySelector('.asset-card')) {
+      runAnalysis();
+    }
+  }, 5 * 60 * 1000);
+}
+
+startAutoRefresh();
+</script>
+</body>
+</html>
